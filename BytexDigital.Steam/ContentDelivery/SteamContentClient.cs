@@ -54,7 +54,7 @@ public class SteamContentClient : IAsyncDisposable
     // Accessed under _serverPoolsLock.
     private readonly HashSet<Task> _retiredPoolDisposals = new();
 
-    private readonly object _disposeLock = new();
+    private readonly Lock _disposeLock = new();
     private Task? _disposeTask;
     private bool _disposeStarted;
 
