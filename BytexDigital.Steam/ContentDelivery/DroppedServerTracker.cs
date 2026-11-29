@@ -10,7 +10,7 @@ namespace BytexDigital.Steam.ContentDelivery;
 /// </summary>
 internal sealed class DroppedServerTracker
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly Dictionary<string, DroppedServer> _dropped = new(StringComparer.Ordinal);
     private readonly TimeSpan _initialProbeDelay;
     private readonly TimeSpan _maximumProbeDelay;

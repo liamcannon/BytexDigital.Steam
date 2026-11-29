@@ -33,7 +33,7 @@ namespace BytexDigital.Steam.ContentDelivery
         private readonly SteamContentClient _steamContentClient;
         private readonly Task? _monitorTask;
 
-        private readonly object _cdnOperationLock = new();
+        private readonly Lock _cdnOperationLock = new();
 
         // Logical operations admitted to the pool.
         private int _activeCdnOperations;
@@ -816,7 +816,7 @@ namespace BytexDigital.Steam.ContentDelivery
     internal sealed class CdnOperationLease : IDisposable
     {
         private readonly SteamCdnServerPool _owner;
-        private readonly object _exclusionLock = new();
+        private readonly Lock _exclusionLock = new();
         private readonly HashSet<string> _excludedServerKeys = new(StringComparer.Ordinal);
 
         private bool _isDisposed;
