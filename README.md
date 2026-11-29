@@ -458,13 +458,13 @@ The repository includes a dedicated xUnit test project covering:
 ### Building the Solution
 
 ```bash
-dotnet build BytexDigital.Steam.sln
+dotnet build BytexDigital.Steam.slnx
 ```
 
 ### Running Automated Tests
 
 ```bash
-dotnet test BytexDigital.Steam.sln
+dotnet test BytexDigital.Steam.slnx
 ```
 
 ## Examples
