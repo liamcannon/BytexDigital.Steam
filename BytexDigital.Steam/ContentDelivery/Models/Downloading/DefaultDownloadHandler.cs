@@ -150,7 +150,7 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
 
                 // Filter out files that are directories or that the caller does not want
                 IEnumerable<ManifestFile> filteredFiles = Manifest.Files
-                    .Where(file => !file.Flags.HasFlag(ManifestFileFlag.Directory) && FileCondition.Invoke(file))
+                    .Where(file => !file.Flags.HasFlag(ManifestFileFlags.Directory) && FileCondition.Invoke(file))
                     .OrderBy(x => x.FileName)
                     .ToList();
 
@@ -664,6 +664,7 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
         public void Dispose()
         {
             DisposeAsync().GetAwaiter().GetResult();
+            GC.SuppressFinalize(this);
         }
 
         internal void RunEventHandler(Action action)

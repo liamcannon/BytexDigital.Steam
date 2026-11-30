@@ -65,7 +65,9 @@ namespace BytexDigital.Steam.ContentDelivery
         {
             _steamContentClient = steamContentClient;
             _appId = appId;
-            _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                steamContentClient.CancellationToken);
             _token = _cancellationTokenSource.Token;
 
             _droppedServers = new DroppedServerTracker(
@@ -122,6 +124,7 @@ namespace BytexDigital.Steam.ContentDelivery
         public void Dispose()
         {
             DisposeAsync().AsTask().GetAwaiter().GetResult();
+            GC.SuppressFinalize(this);
         }
 
         public ValueTask DisposeAsync()

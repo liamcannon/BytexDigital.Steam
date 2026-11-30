@@ -49,7 +49,7 @@ public class DefaultDownloadHandlerVerifyTests : IDisposable
         return handler;
     }
 
-    private static ManifestFile FileEntry(string name, byte[] content, ManifestFileFlag flags = default)
+    private static ManifestFile FileEntry(string name, byte[] content, ManifestFileFlags flags = default)
     {
         var chunk = new ManifestFileChunkHeader(
             new byte[20], 0, 0, (uint) content.Length, (uint) content.Length);
@@ -143,7 +143,7 @@ public class DefaultDownloadHandlerVerifyTests : IDisposable
         var handler = CreateHandler(
             FileEntry("wanted.txt", "a"u8.ToArray()),
             FileEntry("wanted.txt", "a"u8.ToArray()),
-            FileEntry("folder", Array.Empty<byte>(), ManifestFileFlag.Directory),
+            FileEntry("folder", Array.Empty<byte>(), ManifestFileFlags.Directory),
             FileEntry("skipped.txt", "b"u8.ToArray()));
 
         var result = await RunVerify(handler, file => file.FileName != "skipped.txt");

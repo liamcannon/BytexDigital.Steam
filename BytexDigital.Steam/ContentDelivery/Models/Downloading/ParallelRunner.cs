@@ -52,7 +52,7 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
             catch
             {
                 // Stop everything still running and wait for it to finish
-                linked.Cancel();
+                await linked.CancelAsync().ConfigureAwait(false);
 
                 try
                 {

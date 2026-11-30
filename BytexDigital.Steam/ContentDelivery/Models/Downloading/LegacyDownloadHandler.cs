@@ -165,6 +165,7 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
         public void Dispose()
         {
             DisposeAsync().GetAwaiter().GetResult();
+            GC.SuppressFinalize(this);
         }
     }
 }

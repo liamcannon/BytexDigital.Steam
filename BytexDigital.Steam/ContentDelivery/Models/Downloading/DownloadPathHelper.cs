@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-
 namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
 {
     internal static class DownloadPathHelper

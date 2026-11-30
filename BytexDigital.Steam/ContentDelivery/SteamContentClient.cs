@@ -23,6 +23,8 @@ namespace BytexDigital.Steam.ContentDelivery;
 
 public class SteamContentClient : IAsyncDisposable
 {
+    private const string DefaultBranch = "public";
+
     // Cache
     private readonly ConcurrentDictionary<AppId, ulong> _appAccessTokens = new();
 
@@ -369,6 +371,7 @@ public class SteamContentClient : IAsyncDisposable
         AppId appId,
         CancellationToken cancellationToken)
     {
+        // Ends by returning, or by rethrowing once attempt reaches 2 (three tries in total)
         for (var attempt = 0; ; attempt++)
         {
             var pool = await GetSteamCdnServerPoolAsync(appId, cancellationToken);
@@ -785,7 +788,7 @@ public class SteamContentClient : IAsyncDisposable
 
     public async Task<IDownloadHandler> GetAppDataAsync(
         AppId appId,
-        string branch = "public",
+        string branch = DefaultBranch,
         string? branchPassword = null,
         bool skipInaccessibleDepots = true,
         Func<Depot, bool>? depotIdCondition = null,
@@ -865,7 +868,7 @@ public class SteamContentClient : IAsyncDisposable
     public async Task<IDownloadHandler> GetAppDataAsync(
         AppId appId,
         DepotId depotId,
-        string branch = "public",
+        string branch = DefaultBranch,
         string? branchPassword = null,
         bool skipInaccessibleDepots = true,
         CancellationToken cancellationToken = default)
@@ -1284,13 +1287,13 @@ public class SteamContentClient : IAsyncDisposable
     public async Task<ManifestId> GetDepotManifestIdAsync(
         AppId appId,
         DepotId depotId,
-        string branch = "public",
+        string branch = DefaultBranch,
         string? branchPassword = null,
         CancellationToken cancellationToken = default)
     {
         // Enforce a default branch.
         // We can only return a manifest id if we know what branch to return for.
-        branch ??= "public";
+        branch ??= DefaultBranch;
 
         var depots = await GetDepotsAsync(appId, branch, false, cancellationToken);
         var depot = depots.FirstOrDefault(x => x.Id == depotId);

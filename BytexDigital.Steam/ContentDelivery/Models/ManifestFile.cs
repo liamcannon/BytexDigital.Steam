@@ -8,11 +8,11 @@ namespace BytexDigital.Steam.ContentDelivery.Models
     {
         public string FileName { get; }
         public IReadOnlyList<ManifestFileChunkHeader> ChunkHeaders { get; }
-        public ManifestFileFlag Flags { get; }
+        public ManifestFileFlags Flags { get; }
         public ulong TotalSize { get; }
         public byte[] FileHash { get; }
 
-        public ManifestFile(string fileName, List<ManifestFileChunkHeader> chunkHeaders, ManifestFileFlag flags,
+        public ManifestFile(string fileName, List<ManifestFileChunkHeader> chunkHeaders, ManifestFileFlags flags,
             ulong totalSize, byte[] fileHash)
         {
             FileName = fileName;
@@ -25,7 +25,7 @@ namespace BytexDigital.Steam.ContentDelivery.Models
         public static implicit operator ManifestFile(SteamKit2.DepotManifest.FileData file)
         {
             return new ManifestFile(file.FileName, file.Chunks.Select(x => (ManifestFileChunkHeader) x).ToList(),
-                (ManifestFileFlag) (int) file.Flags, file.TotalSize, file.FileHash);
+                (ManifestFileFlags) (int) file.Flags, file.TotalSize, file.FileHash);
         }
     }
 }
