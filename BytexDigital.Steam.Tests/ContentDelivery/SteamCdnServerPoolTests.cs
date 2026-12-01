@@ -512,6 +512,51 @@ public class SteamCdnServerPoolTests
         Assert.False(recovered.RecoveryProbe.HasValue);
     }
 
+    [Fact]
+    public void PoolExhaustsAfterThreeConsecutiveEmptyCandidateResponses()
+    {
+        using var pool = new SteamCdnServerPool(
+            new AppId(480),
+            Array.Empty<Server>(),
+            () => Start,
+            isPopulated: false);
+
+        Assert.False(pool.TryExhaustAfterEmptyCandidateResponse());
+        Assert.False(pool.IsExhausted);
+
+        Assert.False(pool.TryExhaustAfterEmptyCandidateResponse());
+        Assert.False(pool.IsExhausted);
+
+        Assert.True(pool.TryExhaustAfterEmptyCandidateResponse());
+        Assert.True(pool.IsExhausted);
+
+        Assert.Throws<
+            BytexDigital.Steam.ContentDelivery.Exceptions.SteamNoContentServerFoundException>(
+            () => pool.GetServerForDownload(allowRecoveryProbe: false));
+    }
+
+    [Fact]
+    public void UsableCandidatesResetEmptyCandidateResponseCount()
+    {
+        using var pool = new SteamCdnServerPool(
+            new AppId(480),
+            Array.Empty<Server>(),
+            () => Start,
+            isPopulated: false);
+
+        Assert.False(pool.TryExhaustAfterEmptyCandidateResponse());
+        Assert.False(pool.TryExhaustAfterEmptyCandidateResponse());
+
+        // Simulate receiving a response containing usable candidates.
+        pool.ResetEmptyCandidateResponses();
+
+        Assert.False(pool.TryExhaustAfterEmptyCandidateResponse());
+        Assert.False(pool.TryExhaustAfterEmptyCandidateResponse());
+
+        Assert.True(pool.TryExhaustAfterEmptyCandidateResponse());
+        Assert.True(pool.IsExhausted);
+    }
+
     private sealed class TrackingHttpMessageHandler : HttpMessageHandler
     {
         public bool IsDisposed { get; private set; }

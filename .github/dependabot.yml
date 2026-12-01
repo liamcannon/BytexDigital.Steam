@@ -6,7 +6,6 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
-      day: "friday"
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
@@ -23,7 +22,6 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
-      day: "friday"
     open-pull-requests-limit: 5
     labels:
       - "dependencies"

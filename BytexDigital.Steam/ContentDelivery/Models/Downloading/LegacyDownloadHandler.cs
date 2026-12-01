@@ -75,7 +75,7 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
 
         public async Task DownloadAsync(CancellationToken cancellationToken = default)
         {
-            string? path = null;
+            string? temporaryPath = null;
 
             try
             {
@@ -96,8 +96,8 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
                     return;
                 }
 
-                path = DownloadPathHelper.GetSafePath(DownloadDirectory, FileName);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var destinationPath = DownloadPathHelper.GetSafePath(DownloadDirectory, FileName);
+                Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
 
                 using var response = await _http
                     .GetAsync(FileUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -107,8 +107,15 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
                 var total = response.Content.Headers.ContentLength ?? 0;
                 TotalFileSize = (ulong) total;
 
+                // Keep the temporary file beside the destination so replacement stays on the same filesystem.
+                var temporaryFilePath = Path.Combine(
+                    Path.GetDirectoryName(destinationPath)!,
+                    $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp");
+
+                temporaryPath = temporaryFilePath;
+
                 await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-                await using (var target = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+                await using (var target = new FileStream(temporaryFilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
                 {
                     var buffer  = new byte[81920];
                     long written = 0;
@@ -126,6 +133,10 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
                     if (total == 0)
                         TotalFileSize = (ulong) written;
                 }
+
+                // Replace the destination only after the complete download has succeeded.
+                File.Move(temporaryFilePath, destinationPath, overwrite: true);
+                temporaryPath = null;
 
                 TotalProgress = 1;
                 State = DownloadHandlerStateEnum.Downloaded;
@@ -145,12 +156,12 @@ namespace BytexDigital.Steam.ContentDelivery.Models.Downloading
                 State = DownloadHandlerStateEnum.Failed;
 
                 // Don't leave a half-written file behind
-                if (path != null)
+                if (temporaryPath != null)
                 {
                     try
-                    { File.Delete(path); }
+                    { File.Delete(temporaryPath); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    { /* could not clean up, the next download overwrites it anyway */ }
+                    { /* Could not clean up the temporary file. */ }
                 }
 
                 throw;

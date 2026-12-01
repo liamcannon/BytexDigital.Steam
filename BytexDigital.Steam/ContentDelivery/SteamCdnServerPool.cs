@@ -18,6 +18,8 @@ namespace BytexDigital.Steam.ContentDelivery
     {
         private const int MinimumPoolSize = 10;
         private const int MaxThrottleDelaySeconds = 60;
+        private const int MaximumEmptyCandidateResponses = 3;
+        private static readonly TimeSpan EmptyCandidateRetryDelay = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan PopulateCheckInterval = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan InitialRecoveryProbeDelay = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan MaximumRecoveryProbeDelay = TimeSpan.FromSeconds(60);
@@ -51,6 +53,7 @@ namespace BytexDigital.Steam.ContentDelivery
 
         // 1 means the pool has no known healthy server and must allow dropped servers to be selected.
         private int _exhaustionFallback;
+        private int _consecutiveEmptyCandidateResponses;
 
         public ILogger? Logger { get; set; }
         public Client CdnClient { get; }
@@ -671,14 +674,6 @@ namespace BytexDigital.Steam.ContentDelivery
 
                         var servers = await GetServerListAsync().ConfigureAwait(false);
 
-                        if (servers.Count == 0)
-                        {
-                            IsExhausted = true;
-                            _populatedEvent.Set();
-                            _cancellationTokenSource.Cancel();
-                            return;
-                        }
-
                         DesignatedProxyServer = servers.FirstOrDefault(x => x.UseAsProxy);
 
                         var candidates = servers
@@ -693,6 +688,24 @@ namespace BytexDigital.Steam.ContentDelivery
                                     return isContentServer && allowsAppId;
                                 })
                             .ToList();
+
+                            if (candidates.Count == 0)
+                            {
+                                if (TryExhaustAfterEmptyCandidateResponse())
+                                {
+                                    return;
+                                }
+                                _populatedEvent.Set();
+
+                                await Task.Delay(
+                                    EmptyCandidateRetryDelay,
+                                    _token).ConfigureAwait(false);
+
+                                _populatePoolEvent.Set();
+
+                                continue;
+                            }
+                            ResetEmptyCandidateResponses();
 
                         var knownCandidates = candidates.ToArray();
                         Volatile.Write(ref _knownServerEndpoints, knownCandidates);
@@ -752,6 +765,34 @@ namespace BytexDigital.Steam.ContentDelivery
             }
         }
 
+        internal bool TryExhaustAfterEmptyCandidateResponse()
+        {
+            var attempt = Interlocked.Increment(
+                ref _consecutiveEmptyCandidateResponses);
+
+            Logger?.LogWarning(
+                "CDN pool for app {AppId} returned no usable servers ({Attempt}/{MaximumAttempts}).",
+                _appId,
+                attempt,
+                MaximumEmptyCandidateResponses);
+
+            if (attempt < MaximumEmptyCandidateResponses)
+            {
+                return false;
+            }
+
+            IsExhausted = true;
+            _populatedEvent.Set();
+            _cancellationTokenSource.Cancel();
+
+            return true;
+        }
+
+        internal void ResetEmptyCandidateResponses()
+        {
+            Interlocked.Exchange(ref _consecutiveEmptyCandidateResponses, 0);
+        }
+
         private async Task<IReadOnlyCollection<Server>> GetServerListAsync()
         {
             const int maxListAttempts = 10;
@@ -790,7 +831,7 @@ namespace BytexDigital.Steam.ContentDelivery
                     if (++failures >= maxListAttempts)
                     {
                         // Give up. An empty list marks the pool as exhausted, so callers get an error instead of waiting forever.
-                        return Array.Empty<Server>();
+                        throw;
                     }
 
                     if (ex is SteamKitWebRequestException { StatusCode: HttpStatusCode.TooManyRequests } throttled)

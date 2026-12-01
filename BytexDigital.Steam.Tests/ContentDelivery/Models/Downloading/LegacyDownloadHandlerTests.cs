@@ -141,6 +141,28 @@ public class LegacyDownloadHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task AnHttpErrorPreservesAnExistingFile()
+    {
+        var destination = Path.Combine(_dir, "mod.zip");
+        var original = "existing-file-content"u8.ToArray();
+
+        File.WriteAllBytes(destination, original);
+
+        var stub = new StubHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+
+        var handler = Create(stub);
+        await handler.SetupAsync(_dir, _ => true);
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => handler.DownloadAsync());
+
+        Assert.Equal(original, File.ReadAllBytes(destination));
+        Assert.Empty(Directory.GetFiles(_dir, ".mod.zip.*.tmp"));
+        Assert.Equal(DownloadHandlerStateEnum.Failed, handler.State);
+    }
+
+    [Fact]
     public async Task ACancelledDownloadFailsAndLeavesNoFile()
     {
         var stub = new StubHandler((_, token) =>
@@ -160,6 +182,38 @@ public class LegacyDownloadHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task ACancelledDownloadPreservesAnExistingFile()
+    {
+        var destination = Path.Combine(_dir, "mod.zip");
+        var original = "existing-file-content"u8.ToArray();
+
+        File.WriteAllBytes(destination, original);
+
+        var stub = new StubHandler((_, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent("new"u8.ToArray())
+                });
+        });
+
+        var handler = Create(stub);
+        await handler.SetupAsync(_dir, _ => true);
+
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => handler.DownloadAsync(cancellation.Token));
+
+        Assert.Equal(original, File.ReadAllBytes(destination));
+        Assert.Equal(DownloadHandlerStateEnum.Failed, handler.State);
+    }
+
+    [Fact]
     public async Task AFailureWhileReadingTheBodyDeletesThePartialFile()
     {
         var stub = new StubHandler((_, _) => Task.FromResult(
@@ -171,6 +225,31 @@ public class LegacyDownloadHandlerTests : IDisposable
 
         Assert.Equal(DownloadHandlerStateEnum.Failed, handler.State);
         Assert.False(File.Exists(Path.Combine(_dir, "mod.zip")));
+    }
+
+    [Fact]
+    public async Task AFailureWhileReadingTheBodyPreservesAnExistingFile()
+    {
+        var destination = Path.Combine(_dir, "mod.zip");
+        var original = "existing-file-content"u8.ToArray();
+
+        File.WriteAllBytes(destination, original);
+
+        var stub = new StubHandler((_, _) => Task.FromResult(
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new FailingStream())
+            }));
+
+        var handler = Create(stub);
+        await handler.SetupAsync(_dir, _ => true);
+
+        await Assert.ThrowsAnyAsync<IOException>(
+            () => handler.DownloadAsync());
+
+        Assert.Equal(original, File.ReadAllBytes(destination));
+        Assert.Empty(Directory.GetFiles(_dir, ".mod.zip.*.tmp"));
+        Assert.Equal(DownloadHandlerStateEnum.Failed, handler.State);
     }
 
     [Fact]
