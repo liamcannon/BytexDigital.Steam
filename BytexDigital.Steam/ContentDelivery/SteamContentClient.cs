@@ -729,11 +729,25 @@ public class SteamContentClient : IAsyncDisposable
         return items;
     }
 
-    public async Task<IDownloadHandler> GetPublishedFileDataAsync(
+    public Task<IDownloadHandler> GetPublishedFileDataAsync(
         PublishedFileId publishedFileId,
         ManifestId? manifestId = default,
-        CancellationToken cancellationToken = default,
-        Manifest? knownManifest = null)
+        CancellationToken cancellationToken = default)
+	{
+        return GetPublishedFileDataAsync(
+            publishedFileId,
+            manifestId,
+            cancellationToken,
+            allowLegacyDownloadHandler: false,
+            knownManifest: null);
+    }
+
+    public async Task<IDownloadHandler> GetPublishedFileDataAsync(
+        PublishedFileId publishedFileId,
+        ManifestId? manifestId,
+        CancellationToken cancellationToken,
+        bool allowLegacyDownloadHandler,
+        Manifest? knownManifest)
     {
         var publishedFileDetails = await GetPublishedFileDetailsAsync(publishedFileId, cancellationToken);
 
@@ -749,7 +763,8 @@ public class SteamContentClient : IAsyncDisposable
                 (SteamKit.EWorkshopFileType) publishedFileDetails.file_type);
         }
 
-        if (!string.IsNullOrEmpty(publishedFileDetails.file_url))
+        if (allowLegacyDownloadHandler &&
+            !string.IsNullOrEmpty(publishedFileDetails.file_url))
         {
             return new LegacyDownloadHandler(publishedFileDetails.file_url, publishedFileDetails.filename);
         }
@@ -768,7 +783,14 @@ public class SteamContentClient : IAsyncDisposable
         // A caller may pass default(ManifestId) to mean "not known". That is a value, not null.
         if (!manifestId.HasValue || manifestId.Value.Id == 0)
         {
-            manifestId = publishedFileDetails.hcontent_file;
+            manifestId = knownManifest?.ManifestId ?? publishedFileDetails.hcontent_file;
+        }
+
+        if (knownManifest != null && knownManifest.ManifestId.Id != manifestId.Value.Id)
+        {
+            throw new ArgumentException(
+                "The supplied manifest does not match the requested manifest ID.",
+                nameof(knownManifest));
         }
 
         if (!manifestId.HasValue || manifestId.Value.Id == 0)
