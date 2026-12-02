@@ -1,0 +1,14 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/GitHub/">
+    <File Path="LICENSE.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="BytexDigital.Steam.TestClient/BytexDigital.Steam.TestClient.csproj" />
+  <Project Path="BytexDigital.Steam.Tests/BytexDigital.Steam.Tests.csproj" />
+  <Project Path="BytexDigital.Steam/BytexDigital.Steam.csproj" />
+</Solution>

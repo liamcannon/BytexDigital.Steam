@@ -1,6 +1,7 @@
 ﻿namespace BytexDigital.Steam.ContentDelivery.Enumerations
 {
-    public enum ManifestFileFlag
+    [Flags]
+    public enum ManifestFileFlags
     {
         UserConfig = 1,
         VersionedUserConfig = 2,
